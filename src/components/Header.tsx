@@ -2,11 +2,11 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { cn } from "cn";
 import {
   BoxesIcon,
-  ClipboardListIcon,
   CpuIcon,
   FactoryIcon,
   LayoutDashboardIcon,
   MenuIcon,
+  WrenchIcon,
   XIcon,
 } from "lucide-react";
 import { useState, type ComponentType } from "react";
@@ -22,7 +22,7 @@ import {
 import { Menubar } from "@/components/ui/menubar";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
-type AppRoutePath = "/" | "/inventory" | "/orders" | "/machines";
+type AppRoutePath = "/" | "/inventory" | "/parts" | "/machines";
 
 interface NavItem {
   to: AppRoutePath;
@@ -48,10 +48,10 @@ const NAV_ITEMS: readonly NavItem[] = [
     exact: false,
   },
   {
-    to: "/orders",
-    label: "Orders",
-    description: "Track parts and replenishment orders",
-    icon: ClipboardListIcon,
+    to: "/parts",
+    label: "Parts",
+    description: "Track machine parts, wear, and criticality",
+    icon: WrenchIcon,
     exact: false,
   },
   {

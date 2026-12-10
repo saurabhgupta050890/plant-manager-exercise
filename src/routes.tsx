@@ -2,10 +2,12 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, createRouter } from "@tanstack/react-router";
 import App from "./App";
 import Dashboard from "./pages/dashboard";
-import Inventory from "./pages/Inventory";
+import Inventory from "./pages/inventory";
+import { validateInventorySearch } from "./pages/inventory/searchParams";
 import Machines from "./pages/machines";
 import { validateMachinesSearch } from "./pages/machines/searchParams";
-import Orders from "./pages/Orders";
+import Parts from "./pages/parts";
+import { validatePartsSearch } from "./pages/parts/searchParams";
 import { queryClient } from "./queries";
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -21,13 +23,15 @@ const dashboardRoute = createRoute({
 const inventoryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/inventory",
+  validateSearch: validateInventorySearch,
   component: Inventory,
 });
 
-const ordersRoute = createRoute({
+const partsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/orders",
-  component: Orders,
+  path: "/parts",
+  validateSearch: validatePartsSearch,
+  component: Parts,
 });
 
 const machinesRoute = createRoute({
@@ -40,7 +44,7 @@ const machinesRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   dashboardRoute,
   inventoryRoute,
-  ordersRoute,
+  partsRoute,
   machinesRoute,
 ]);
 
