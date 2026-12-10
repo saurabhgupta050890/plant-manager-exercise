@@ -1,9 +1,11 @@
-import { type ColumnDef, DataTable } from "@/components/DataTable";
+import { useMemo, useState } from "react";
+import { type ColumnDef, DataTable, type DataTableSort } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatEnumLabel, formatShortDateTime } from "@/lib/format";
+import { defaultNumberSort } from "@/lib/utils";
 import { useSuspenseRecentActivities } from "@/queries";
-import type { ActivityLog, ActivitySeverity } from "@/types";
+import type { ActivityLog, ActivitySeverity, SortOrder } from "@/types";
 
 const SEVERITY_BADGE_VARIANT: Record<ActivitySeverity, "destructive" | "secondary" | "outline"> = {
   critical: "destructive",
@@ -11,10 +13,17 @@ const SEVERITY_BADGE_VARIANT: Record<ActivitySeverity, "destructive" | "secondar
   info: "outline",
 };
 
+const SEVERITY_ORDER: Record<ActivitySeverity, number> = {
+  info: 0,
+  warning: 1,
+  critical: 2,
+};
+
 const RECENT_ACTIVITY_COLUMNS: ColumnDef<ActivityLog>[] = [
   {
     key: "timestamp",
     header: "Time",
+    sortable: true,
     render: (row) => (
       <span className="text-xs text-muted-foreground tabular-nums">
         {formatShortDateTime(row.timestamp)}
@@ -24,6 +33,7 @@ const RECENT_ACTIVITY_COLUMNS: ColumnDef<ActivityLog>[] = [
   {
     key: "severity",
     header: "Severity",
+    sortable: true,
     render: (row) => (
       <Badge variant={SEVERITY_BADGE_VARIANT[row.severity]}>{formatEnumLabel(row.severity)}</Badge>
     ),
@@ -55,8 +65,45 @@ const RECENT_ACTIVITY_COLUMNS: ColumnDef<ActivityLog>[] = [
   },
 ];
 
+type RecentActivitySortKey = "timestamp" | "severity";
+
+const RECENT_ACTIVITY_COMPARATORS: Record<
+  RecentActivitySortKey,
+  (a: ActivityLog, b: ActivityLog) => number
+> = {
+  timestamp: (a, b) => defaultNumberSort(Date.parse(a.timestamp), Date.parse(b.timestamp)),
+  severity: (a, b) => defaultNumberSort(SEVERITY_ORDER[a.severity], SEVERITY_ORDER[b.severity]),
+};
+
+function isRecentActivitySortKey(key: string): key is RecentActivitySortKey {
+  return Object.prototype.hasOwnProperty.call(RECENT_ACTIVITY_COMPARATORS, key);
+}
+
 export function RecentActivityCard() {
   const { data } = useSuspenseRecentActivities(10);
+  const [sortState, setSortState] = useState<{ key?: RecentActivitySortKey; order: SortOrder }>({
+    order: "asc",
+  });
+
+  const sortedActivities = useMemo(() => {
+    if (!sortState.key) return data;
+    const compare = RECENT_ACTIVITY_COMPARATORS[sortState.key];
+    const direction = sortState.order === "asc" ? 1 : -1;
+    return data.toSorted((a, b) => compare(a, b) * direction);
+  }, [data, sortState]);
+
+  const sort = useMemo<DataTableSort>(
+    () => ({
+      key: sortState.key,
+      order: sortState.order,
+      onChange: (key, order) => {
+        if (isRecentActivitySortKey(key)) {
+          setSortState({ key, order });
+        }
+      },
+    }),
+    [sortState],
+  );
 
   return (
     <Card>
@@ -67,7 +114,8 @@ export function RecentActivityCard() {
       <CardContent>
         <DataTable
           columns={RECENT_ACTIVITY_COLUMNS}
-          data={data}
+          data={sortedActivities}
+          sort={sort}
           messages={{ empty: "No recent plant activity recorded." }}
         />
       </CardContent>

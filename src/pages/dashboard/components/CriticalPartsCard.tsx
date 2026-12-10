@@ -1,9 +1,16 @@
-import { type ColumnDef, DataTable } from "@/components/DataTable";
+import { useMemo, useState } from "react";
+import { type ColumnDef, DataTable, type DataTableSort } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { formatEnumLabel } from "@/lib/format";
-import { type CriticalPartSummary, type PartCondition, type PartCriticality } from "@/types";
+import { defaultNumberSort, defaultTextSort } from "@/lib/utils";
+import {
+  type CriticalPartSummary,
+  type PartCondition,
+  type PartCriticality,
+  type SortOrder,
+} from "@/types";
 
 const CRITICALITY_BADGE_VARIANT: Record<
   PartCriticality,
@@ -94,11 +101,51 @@ const CRITICAL_PARTS_COLUMNS: ColumnDef<CriticalPartSummary>[] = [
   },
 ];
 
+type CriticalPartSortKey = "name" | "machineName" | "wearPercent" | "leadTimeDays";
+
+const CRITICAL_PART_COMPARATORS: Record<
+  CriticalPartSortKey,
+  (a: CriticalPartSummary, b: CriticalPartSummary) => number
+> = {
+  name: (a, b) => defaultTextSort(a.name, b.name),
+  machineName: (a, b) => defaultTextSort(a.machineName, b.machineName),
+  wearPercent: (a, b) => defaultNumberSort(a.wearPercent, b.wearPercent),
+  leadTimeDays: (a, b) => defaultNumberSort(a.leadTimeDays, b.leadTimeDays),
+};
+
+function isCriticalPartSortKey(key: string): key is CriticalPartSortKey {
+  return Object.prototype.hasOwnProperty.call(CRITICAL_PART_COMPARATORS, key);
+}
+
 interface CriticalPartsCardProps {
   parts: CriticalPartSummary[];
 }
 
 export function CriticalPartsCard({ parts }: CriticalPartsCardProps) {
+  const [sortState, setSortState] = useState<{ key?: CriticalPartSortKey; order: SortOrder }>({
+    order: "asc",
+  });
+
+  const sortedParts = useMemo(() => {
+    if (!sortState.key) return parts;
+    const compare = CRITICAL_PART_COMPARATORS[sortState.key];
+    const direction = sortState.order === "asc" ? 1 : -1;
+    return parts.toSorted((a, b) => compare(a, b) * direction);
+  }, [parts, sortState]);
+
+  const sort = useMemo<DataTableSort>(
+    () => ({
+      key: sortState.key,
+      order: sortState.order,
+      onChange: (key, order) => {
+        if (isCriticalPartSortKey(key)) {
+          setSortState({ key, order });
+        }
+      },
+    }),
+    [sortState],
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -110,7 +157,8 @@ export function CriticalPartsCard({ parts }: CriticalPartsCardProps) {
       <CardContent>
         <DataTable
           columns={CRITICAL_PARTS_COLUMNS}
-          data={parts}
+          data={sortedParts}
+          sort={sort}
           messages={{ empty: "No critical parts require immediate attention." }}
         />
       </CardContent>
