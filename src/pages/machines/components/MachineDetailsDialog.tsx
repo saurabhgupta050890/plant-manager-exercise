@@ -16,12 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatEnumLabel, formatNumber, formatShortDate, formatShortDateTime } from "@/lib/format";
 import { useMachine } from "@/queries";
-import {
-  type InventoryItem,
-  PART_CONDITION_PRIORITY,
-  PART_CRITICALITY_PRIORITY,
-  type Part,
-} from "@/types";
+import { type InventoryItem, type Part } from "@/types";
 import {
   INVENTORY_STATUS_BADGE_VARIANT,
   PART_CONDITION_BADGE_VARIANT,
@@ -34,7 +29,6 @@ const PART_COLUMNS: ColumnDef<Part>[] = [
   {
     key: "name",
     header: "Part",
-    sortable: true,
     render: (row) => (
       <div className="flex flex-col">
         <span className="font-medium text-foreground">{row.name}</span>
@@ -45,14 +39,10 @@ const PART_COLUMNS: ColumnDef<Part>[] = [
   {
     key: "category",
     header: "Category",
-    sortable: true,
   },
   {
     key: "criticality",
     header: "Criticality",
-    sortable: true,
-    sorter: (a, b) =>
-      PART_CRITICALITY_PRIORITY[a.criticality] - PART_CRITICALITY_PRIORITY[b.criticality],
     render: (row) => (
       <Badge variant={PART_CRITICALITY_BADGE_VARIANT[row.criticality]}>
         {formatEnumLabel(row.criticality)}
@@ -62,8 +52,6 @@ const PART_COLUMNS: ColumnDef<Part>[] = [
   {
     key: "condition",
     header: "Condition",
-    sortable: true,
-    sorter: (a, b) => PART_CONDITION_PRIORITY[a.condition] - PART_CONDITION_PRIORITY[b.condition],
     render: (row) => (
       <Badge variant={PART_CONDITION_BADGE_VARIANT[row.condition]}>
         {formatEnumLabel(row.condition)}
@@ -73,7 +61,6 @@ const PART_COLUMNS: ColumnDef<Part>[] = [
   {
     key: "stockQuantity",
     header: "Stock / Min",
-    sortable: true,
     render: (row) => {
       const isLow = row.stockQuantity <= row.minThreshold;
       return (
@@ -86,7 +73,6 @@ const PART_COLUMNS: ColumnDef<Part>[] = [
   {
     key: "operatingHours",
     header: "Wear",
-    sortable: true,
     render: (row) => {
       const wearPercent =
         row.lifespanHours > 0
@@ -106,7 +92,6 @@ const INVENTORY_COLUMNS: ColumnDef<InventoryItem>[] = [
   {
     key: "name",
     header: "Item",
-    sortable: true,
     render: (row) => (
       <div className="flex flex-col">
         <span className="font-medium text-foreground">{row.name}</span>
@@ -117,12 +102,10 @@ const INVENTORY_COLUMNS: ColumnDef<InventoryItem>[] = [
   {
     key: "category",
     header: "Category",
-    sortable: true,
   },
   {
     key: "quantity",
     header: "Quantity",
-    sortable: true,
     render: (row) => (
       <span className="tabular-nums">
         {formatNumber(row.quantity)} {row.unit}
@@ -132,7 +115,6 @@ const INVENTORY_COLUMNS: ColumnDef<InventoryItem>[] = [
   {
     key: "status",
     header: "Status",
-    sortable: true,
     render: (row) => (
       <Badge variant={INVENTORY_STATUS_BADGE_VARIANT[row.status]}>
         {formatEnumLabel(row.status)}
@@ -142,7 +124,6 @@ const INVENTORY_COLUMNS: ColumnDef<InventoryItem>[] = [
   {
     key: "location",
     header: "Location",
-    sortable: true,
   },
 ];
 

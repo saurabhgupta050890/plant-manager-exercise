@@ -1,17 +1,25 @@
+import { deepEqual } from "@tanstack/react-router";
 import {
   AlertTriangleIcon,
   ArrowDownIcon,
   ArrowUpDownIcon,
   ArrowUpIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   InboxIcon,
   RefreshCwIcon,
 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import {
+  type KeyboardEvent,
+  memo,
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import { PaginationBar, type PaginationBarProps } from "@/components/PaginationBar";
+import { SearchInput } from "@/components/SearchInput";
 import { TableRowsSkeleton } from "@/components/skeleton/TableSkeleton";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Empty,
   EmptyContent,
@@ -20,7 +28,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -30,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import type { SortOrder } from "@/types";
 
 export interface ColumnDef<T> {
   key: string;
@@ -37,30 +45,35 @@ export interface ColumnDef<T> {
   accessor?: keyof T;
   render?: (row: T) => ReactNode;
   sortable?: boolean;
-  sorter?: (a: T, b: T) => number;
   className?: string;
   headerClassName?: string;
 }
 
+export interface DataTableSort {
+  key?: string;
+  order: SortOrder;
+  onChange: (key: string, order: SortOrder) => void;
+}
+
+export interface DataTablePagination extends Omit<PaginationBarProps, "totalPages" | "className"> {
+  totalPages?: number;
+}
+
 export interface DataTableProps<T extends { id: string }> {
-  columns: ColumnDef<T>[];
-  data: T[];
+  title?: ReactNode;
+  description?: ReactNode;
+  columns: readonly ColumnDef<T>[];
+  data: readonly T[];
   loading?: boolean;
   error?: string | Error | null;
   onRetry?: () => void;
-  page?: number;
-  pageSize?: number;
-  totalCount?: number;
-  onPageChange?: (page: number) => void;
-  sortBy?: string;
-  sortOrder?: "asc" | "desc";
-  onSortChange?: (key: string, order: "asc" | "desc") => void;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
-  filterSlot?: ReactNode;
-  selectedIds?: ReadonlySet<string>;
-  onSelectionChange?: (selectedIds: Set<string>) => void;
+  searchAriaLabel?: string;
+  filters?: ReactNode;
+  sort?: DataTableSort;
+  pagination?: DataTablePagination;
   onRowClick?: (row: T) => void;
   messages?: {
     loading?: string;
@@ -70,30 +83,16 @@ export interface DataTableProps<T extends { id: string }> {
   className?: string;
 }
 
-function toComparableString(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-    return String(value);
-  }
-  if (value instanceof Date) return value.toISOString();
-  return JSON.stringify(value);
+interface DataTableHeaderProps<T> {
+  columns: readonly ColumnDef<T>[];
+  sort?: DataTableSort;
 }
 
-function defaultCompareValues(a: unknown, b: unknown): number {
-  if (a === b) return 0;
-  if (a === null || a === undefined) return 1;
-  if (b === null || b === undefined) return -1;
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
-  return toComparableString(a).localeCompare(toComparableString(b), undefined, {
-    numeric: true,
-    sensitivity: "base",
-  });
-}
-
-function getSortValue<T>(row: T, column: ColumnDef<T>): unknown {
-  const field = column.accessor ?? (column.key as keyof T);
-  return row[field];
+interface DataTableRowProps<T extends { id: string }> {
+  row: T;
+  columns: readonly ColumnDef<T>[];
+  isClickable: boolean;
+  onRowClick: (row: T) => void;
 }
 
 function getErrorText(error: string | Error | null | undefined, fallback?: string): string {
@@ -103,133 +102,179 @@ function getErrorText(error: string | Error | null | undefined, fallback?: strin
   return "Failed to load records.";
 }
 
+function renderCellValue<T>(row: T, column: ColumnDef<T>): ReactNode {
+  if (column.render) {
+    return column.render(row);
+  }
+  const field = column.accessor ?? (column.key as keyof T);
+  return row[field] as ReactNode;
+}
+
+function DataTableHeaderInner<T>({ columns, sort }: DataTableHeaderProps<T>) {
+  return (
+    <TableHeader>
+      <TableRow>
+        {columns.map((column) => {
+          const isSortable = Boolean(column.sortable && sort);
+          const isSorted = isSortable && sort?.key === column.key;
+          const sortOrder = sort?.order ?? "asc";
+          const SortIcon = !isSorted
+            ? ArrowUpDownIcon
+            : sortOrder === "asc"
+              ? ArrowUpIcon
+              : ArrowDownIcon;
+          const nextOrder: SortOrder = isSorted && sortOrder === "asc" ? "desc" : "asc";
+
+          return (
+            <TableHead
+              key={column.key}
+              className={column.headerClassName}
+              aria-sort={
+                isSortable
+                  ? isSorted
+                    ? sortOrder === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : "none"
+                  : undefined
+              }
+            >
+              {isSortable ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 h-7 px-2 font-medium text-foreground"
+                  onClick={() => sort?.onChange(column.key, nextOrder)}
+                >
+                  <span>{column.header}</span>
+                  <SortIcon data-icon="inline-end" className="text-muted-foreground" />
+                </Button>
+              ) : (
+                column.header
+              )}
+            </TableHead>
+          );
+        })}
+      </TableRow>
+    </TableHeader>
+  );
+}
+
+const DataTableHeader = memo(DataTableHeaderInner) as <T>(
+  props: DataTableHeaderProps<T>,
+) => ReactNode;
+
+function DataTableRowInner<T extends { id: string }>({
+  row,
+  columns,
+  isClickable,
+  onRowClick,
+}: DataTableRowProps<T>) {
+  const handleClick = (event: MouseEvent<HTMLTableRowElement>) => {
+    if (event.defaultPrevented) return;
+    onRowClick(row);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTableRowElement>) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onRowClick(row);
+    }
+  };
+
+  return (
+    <TableRow
+      tabIndex={isClickable ? 0 : undefined}
+      className={
+        isClickable
+          ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          : undefined
+      }
+      onClick={isClickable ? handleClick : undefined}
+      onKeyDown={isClickable ? handleKeyDown : undefined}
+    >
+      {columns.map((column) => (
+        <TableCell key={column.key} className={column.className}>
+          {renderCellValue(row, column)}
+        </TableCell>
+      ))}
+    </TableRow>
+  );
+}
+
+const DataTableRow = memo(DataTableRowInner, (prev, next) => deepEqual(prev.row, next.row)) as <
+  T extends { id: string },
+>(
+  props: DataTableRowProps<T>,
+) => ReactNode;
+
 export function DataTable<T extends { id: string }>({
+  title,
+  description,
   columns,
   data,
   loading = false,
   error = null,
   onRetry,
-  page = 1,
-  pageSize = 20,
-  totalCount,
-  onPageChange,
-  sortBy: controlledSortBy,
-  sortOrder: controlledSortOrder,
-  onSortChange,
   searchValue,
   onSearchChange,
   searchPlaceholder = "Search...",
-  filterSlot,
-  selectedIds,
-  onSelectionChange,
+  searchAriaLabel,
+  filters,
+  sort,
+  pagination,
   onRowClick,
   messages,
   className,
 }: DataTableProps<T>) {
-  const [internalSort, setInternalSort] = useState<{
-    key: string;
-    order: "asc" | "desc";
-  } | null>(null);
+  const onRowClickRef = useRef(onRowClick);
 
-  const isControlledSort = controlledSortBy !== undefined && onSortChange !== undefined;
-  const activeSortBy = isControlledSort ? controlledSortBy : internalSort?.key;
-  const activeSortOrder = isControlledSort
-    ? (controlledSortOrder ?? "asc")
-    : (internalSort?.order ?? "asc");
+  useLayoutEffect(() => {
+    onRowClickRef.current = onRowClick;
+  });
 
-  const sortedData = useMemo(() => {
-    if (isControlledSort || !activeSortBy) {
-      return data;
-    }
-    const column = columns.find((col) => col.key === activeSortBy);
-    if (!column) {
-      return data;
-    }
+  const handleRowClick = useCallback((row: T) => {
+    onRowClickRef.current?.(row);
+  }, []);
 
-    const direction = activeSortOrder === "asc" ? 1 : -1;
-    return data.toSorted((a, b) => {
-      if (column.sorter) {
-        return column.sorter(a, b) * direction;
-      }
-      return defaultCompareValues(getSortValue(a, column), getSortValue(b, column)) * direction;
-    });
-  }, [activeSortBy, activeSortOrder, columns, data, isControlledSort]);
-
-  const handleSortClick = (column: ColumnDef<T>) => {
-    if (!column.sortable) return;
-    const nextOrder: "asc" | "desc" =
-      activeSortBy === column.key && activeSortOrder === "asc" ? "desc" : "asc";
-
-    if (onSortChange) {
-      onSortChange(column.key, nextOrder);
-    } else {
-      setInternalSort({ key: column.key, order: nextOrder });
-    }
-  };
-
-  const showSelection = onSelectionChange !== undefined;
-  const totalColumns = columns.length + (showSelection ? 1 : 0);
-
-  const allSelected =
-    showSelection &&
-    sortedData.length > 0 &&
-    sortedData.every((row) => selectedIds?.has(row.id) ?? false);
-
-  const someSelected =
-    showSelection && !allSelected && sortedData.some((row) => selectedIds?.has(row.id) ?? false);
-
-  const handleToggleAll = (checked: boolean) => {
-    if (!onSelectionChange) return;
-    const next = new Set(selectedIds);
-    if (checked) {
-      for (const row of sortedData) {
-        next.add(row.id);
-      }
-    } else {
-      for (const row of sortedData) {
-        next.delete(row.id);
-      }
-    }
-    onSelectionChange(next);
-  };
-
-  const handleToggleRow = (id: string, checked: boolean) => {
-    if (!onSelectionChange) return;
-    const next = new Set(selectedIds);
-    if (checked) {
-      next.add(id);
-    } else {
-      next.delete(id);
-    }
-    onSelectionChange(next);
-  };
-
-  const resolvedTotal = totalCount ?? data.length;
-  const totalPages = Math.max(1, Math.ceil(resolvedTotal / pageSize));
-  const showPagination = Boolean(onPageChange) && resolvedTotal > pageSize;
-  const rangeStart = resolvedTotal === 0 ? 0 : (page - 1) * pageSize + 1;
-  const rangeEnd = Math.min(resolvedTotal, page * pageSize);
-
-  const hasToolbar = Boolean(onSearchChange || filterSlot);
+  const isClickable = onRowClick !== undefined;
+  const totalColumns = columns.length;
+  const resolvedTotalPages = pagination
+    ? (pagination.totalPages ?? Math.max(1, Math.ceil(pagination.total / pagination.pageSize)))
+    : 1;
+  const showPagination = Boolean(
+    pagination &&
+    pagination.total > 0 &&
+    (resolvedTotalPages > 1 ||
+      Boolean(pagination.onPageSizeChange && pagination.pageSizeOptions?.length)),
+  );
+  const hasHeader = Boolean(title || description);
+  const hasToolbar = Boolean(onSearchChange || filters);
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
+      {hasHeader ? (
+        <div className="flex flex-col gap-1">
+          {title ? <h3 className="font-heading text-base font-medium">{title}</h3> : null}
+          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        </div>
+      ) : null}
+
       {hasToolbar ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {onSearchChange ? (
-            <Input
-              type="search"
+            <SearchInput
               value={searchValue ?? ""}
-              onChange={(event) => onSearchChange(event.target.value)}
+              onDebouncedChange={onSearchChange}
               placeholder={searchPlaceholder}
+              aria-label={searchAriaLabel ?? searchPlaceholder}
               className="sm:max-w-xs"
             />
           ) : (
             <div />
           )}
-          {filterSlot ? (
-            <div className="flex flex-wrap items-center gap-2">{filterSlot}</div>
-          ) : null}
+          {filters ? <div className="flex flex-wrap items-center gap-2">{filters}</div> : null}
         </div>
       ) : null}
 
@@ -253,46 +298,7 @@ export function DataTable<T extends { id: string }>({
         </Empty>
       ) : (
         <Table>
-          <TableHeader>
-            <TableRow>
-              {showSelection ? (
-                <TableHead className="w-10">
-                  <Checkbox
-                    aria-label="Select all rows"
-                    checked={allSelected}
-                    indeterminate={someSelected}
-                    onCheckedChange={handleToggleAll}
-                  />
-                </TableHead>
-              ) : null}
-              {columns.map((column) => {
-                const isSorted = activeSortBy === column.key;
-                const SortIcon = !isSorted
-                  ? ArrowUpDownIcon
-                  : activeSortOrder === "asc"
-                    ? ArrowUpIcon
-                    : ArrowDownIcon;
-
-                return (
-                  <TableHead key={column.key} className={column.headerClassName}>
-                    {column.sortable ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="-ml-2 h-7 px-2 font-medium text-foreground"
-                        onClick={() => handleSortClick(column)}
-                      >
-                        <span>{column.header}</span>
-                        <SortIcon data-icon="inline-end" className="text-muted-foreground" />
-                      </Button>
-                    ) : (
-                      column.header
-                    )}
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          </TableHeader>
+          <DataTableHeader columns={columns} sort={sort} />
           <TableBody>
             {loading ? (
               <>
@@ -303,7 +309,7 @@ export function DataTable<T extends { id: string }>({
                 ) : null}
                 <TableRowsSkeleton rows={5} columns={totalColumns} />
               </>
-            ) : sortedData.length === 0 ? (
+            ) : data.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={totalColumns} className="p-0">
                   <Empty className="p-8">
@@ -318,77 +324,26 @@ export function DataTable<T extends { id: string }>({
                 </TableCell>
               </TableRow>
             ) : (
-              sortedData.map((row) => {
-                const isSelected = selectedIds?.has(row.id) ?? false;
-                return (
-                  <TableRow
-                    key={row.id}
-                    data-state={isSelected ? "selected" : undefined}
-                    className={onRowClick ? "cursor-pointer" : undefined}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  >
-                    {showSelection ? (
-                      <TableCell
-                        onClick={(event) => {
-                          event.stopPropagation();
-                        }}
-                      >
-                        <Checkbox
-                          aria-label={`Select row ${row.id}`}
-                          checked={isSelected}
-                          onCheckedChange={(checked) => handleToggleRow(row.id, checked)}
-                        />
-                      </TableCell>
-                    ) : null}
-                    {columns.map((column) => {
-                      const fallbackField = column.accessor ?? (column.key as keyof T);
-                      const cellValue = column.render
-                        ? column.render(row)
-                        : (row[fallbackField] as ReactNode);
-
-                      return (
-                        <TableCell key={column.key} className={column.className}>
-                          {cellValue}
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                );
-              })
+              data.map((row) => (
+                <DataTableRow
+                  key={row.id}
+                  row={row}
+                  columns={columns}
+                  isClickable={isClickable}
+                  onRowClick={handleRowClick}
+                />
+              ))
             )}
           </TableBody>
         </Table>
       )}
 
-      {showPagination ? (
-        <div className="flex flex-col items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground sm:flex-row">
-          <span>
-            Showing {rangeStart}–{rangeEnd} of {resolvedTotal}
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => onPageChange?.(page - 1)}
-            >
-              <ChevronLeftIcon data-icon="inline-start" />
-              Previous
-            </Button>
-            <span className="tabular-nums">
-              Page {page} of {totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => onPageChange?.(page + 1)}
-            >
-              Next
-              <ChevronRightIcon data-icon="inline-end" />
-            </Button>
-          </div>
-        </div>
+      {showPagination && pagination ? (
+        <PaginationBar
+          {...pagination}
+          totalPages={resolvedTotalPages}
+          disabled={pagination.disabled ?? loading}
+        />
       ) : null}
     </div>
   );

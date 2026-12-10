@@ -3,13 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { formatEnumLabel } from "@/lib/format";
-import {
-  type CriticalPartSummary,
-  PART_CONDITION_PRIORITY,
-  PART_CRITICALITY_PRIORITY,
-  type PartCondition,
-  type PartCriticality,
-} from "@/types";
+import { type CriticalPartSummary, type PartCondition, type PartCriticality } from "@/types";
 
 const CRITICALITY_BADGE_VARIANT: Record<
   PartCriticality,
@@ -54,9 +48,6 @@ const CRITICAL_PARTS_COLUMNS: ColumnDef<CriticalPartSummary>[] = [
   {
     key: "criticality",
     header: "Criticality",
-    sortable: true,
-    sorter: (a, b) =>
-      PART_CRITICALITY_PRIORITY[a.criticality] - PART_CRITICALITY_PRIORITY[b.criticality],
     render: (row) => (
       <Badge variant={CRITICALITY_BADGE_VARIANT[row.criticality]}>
         {formatEnumLabel(row.criticality)}
@@ -66,8 +57,6 @@ const CRITICAL_PARTS_COLUMNS: ColumnDef<CriticalPartSummary>[] = [
   {
     key: "condition",
     header: "Condition",
-    sortable: true,
-    sorter: (a, b) => PART_CONDITION_PRIORITY[a.condition] - PART_CONDITION_PRIORITY[b.condition],
     render: (row) => (
       <Badge variant={CONDITION_BADGE_VARIANT[row.condition]}>
         {formatEnumLabel(row.condition)}
@@ -77,7 +66,6 @@ const CRITICAL_PARTS_COLUMNS: ColumnDef<CriticalPartSummary>[] = [
   {
     key: "stockQuantity",
     header: "Stock / Min",
-    sortable: true,
     render: (row) => {
       const isLow = row.stockQuantity <= row.minThreshold;
       return (

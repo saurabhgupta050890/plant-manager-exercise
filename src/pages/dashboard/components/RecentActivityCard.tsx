@@ -15,8 +15,6 @@ const RECENT_ACTIVITY_COLUMNS: ColumnDef<ActivityLog>[] = [
   {
     key: "timestamp",
     header: "Time",
-    sortable: true,
-    sorter: (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp),
     render: (row) => (
       <span className="text-xs text-muted-foreground tabular-nums">
         {formatShortDateTime(row.timestamp)}
@@ -26,7 +24,6 @@ const RECENT_ACTIVITY_COLUMNS: ColumnDef<ActivityLog>[] = [
   {
     key: "severity",
     header: "Severity",
-    sortable: true,
     render: (row) => (
       <Badge variant={SEVERITY_BADGE_VARIANT[row.severity]}>{formatEnumLabel(row.severity)}</Badge>
     ),
@@ -34,7 +31,6 @@ const RECENT_ACTIVITY_COLUMNS: ColumnDef<ActivityLog>[] = [
   {
     key: "action",
     header: "Activity",
-    sortable: true,
     className: "max-w-md whitespace-normal",
     render: (row) => (
       <div className="flex flex-col gap-0.5">
@@ -46,7 +42,6 @@ const RECENT_ACTIVITY_COLUMNS: ColumnDef<ActivityLog>[] = [
   {
     key: "entityName",
     header: "Target",
-    sortable: true,
     render: (row) => (
       <div className="flex items-center gap-2">
         <Badge variant="outline">{formatEnumLabel(row.entityType)}</Badge>
@@ -57,7 +52,6 @@ const RECENT_ACTIVITY_COLUMNS: ColumnDef<ActivityLog>[] = [
   {
     key: "actor",
     header: "Reported By",
-    sortable: true,
   },
 ];
 
