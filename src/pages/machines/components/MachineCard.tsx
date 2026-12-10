@@ -1,3 +1,4 @@
+import { deepEqual } from "@tanstack/react-router";
 import { CalendarIcon, MapPinIcon, ThermometerIcon, UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,13 +16,14 @@ import { formatShortDate } from "@/lib/format";
 import type { Machine } from "@/types";
 import { useMachineDetailsActions } from "../hooks";
 import { MachineStatusBadge } from "./MachineStatusBadge";
+import { memo, type ReactNode } from "react";
 
 interface MachineCardProps {
   machine: Machine;
   onPrefetch?: (machineId: string) => void;
 }
 
-export function MachineCard({ machine, onPrefetch }: MachineCardProps) {
+function MachineCardInner({ machine, onPrefetch }: MachineCardProps) {
   const { openMachineDetails } = useMachineDetailsActions();
 
   const handlePrefetch = () => {
@@ -94,3 +96,7 @@ export function MachineCard({ machine, onPrefetch }: MachineCardProps) {
     </Card>
   );
 }
+
+export const MachineCard = memo(MachineCardInner, (prev, next) =>
+  deepEqual(prev.machine, next.machine),
+) as (props: MachineCardProps) => ReactNode;

@@ -76,31 +76,13 @@ Create mock APIs for each of the features that can be used to populate data in t
 - A core table component that can be used across the application.
 - It should support search, pagination, sorting and filtering.
 - It should be responsive.
-- It should support row selection.
+- It should support row click actions
 - Should support, loading, error, empty and data states
 - It will take colunms and data as props
+- All the data, sorted, filtered and paginated should be passed from the parent component
+- All actions like sort, filter pagination will call handlers in parent to modify the data
+- Deep data only comparision must be used for row optimization. Do not use object.assign or spread operator.
 - All table should use this component.
-
-```ts
-type TableProps<T extends { id: string }> = {
-  columns: ColumnDef<T>[];
-  data: T[];
-  onPageChange?: (page: number) => void; // Show pagination only when this prop is provided and items count is greater than page size
-  messages?: {
-    loading?: string;
-    error?: string;
-    empty?: string;
-  };
-};
-
-type ColumnDef<T extends { key: string }> = {
-  header: string;
-  accessor?: keyof T; // `key` will be used as default accessor
-  rendor?: (row: T) => React.ReactNode;
-  sortable?: boolean;
-  sorter?: (a: T, b: T) => number;
-};
-```
 
 ## Data Access
 
