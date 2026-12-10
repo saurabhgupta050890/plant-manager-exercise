@@ -29,3 +29,14 @@ release. Add a tool name to select part of the graph. For example, run
 - [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
 
 <!--VITE PLUS END-->
+
+## React Best Practices
+
+- Check for vercel skills in global skills: `vercel-react-best-practices` and `vercel-composition-patterns`.
+- Add them if not present: `yarn dlx skills add vercel-labs/agent-skills --skill vercel-react-best-practices` and `yarn dlx skills add vercel-labs/agent-skills --skill vercel-composition-patterns`
+
+## UI Components
+
+- Check for shadcn skills in global
+- Add them if not present: `yarn dlx skills add shadcn/ui`
+- Use them for UI components
