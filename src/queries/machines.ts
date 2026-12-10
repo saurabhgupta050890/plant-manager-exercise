@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { getMachineById, getMachines } from "../api";
 import type { MachineListParams } from "../types";
 import { queryKeys } from "./keys";
@@ -19,7 +19,10 @@ export function machineDetailQueryOptions(id: string) {
 }
 
 export function useMachines(params?: MachineListParams) {
-  return useQuery(machinesListQueryOptions(params));
+  return useQuery({
+    ...machinesListQueryOptions(params),
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useMachine(id: string) {

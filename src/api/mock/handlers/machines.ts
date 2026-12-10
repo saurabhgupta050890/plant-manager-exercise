@@ -1,9 +1,15 @@
 import { mockDb } from "../data";
 import { MACHINE_STATUS_PRIORITY } from "../../../types";
-import type { Machine, MachineDetails, MachineSortField, SortOrder } from "../../../types";
+import type {
+  Machine,
+  MachineDetails,
+  MachineSortField,
+  PaginatedResponse,
+  SortOrder,
+} from "../../../types";
 import { ApiError } from "../../client";
 import type { QueryParams } from "../../client";
-import { compareValues, getStringParam, matchesSearch } from "../helpers";
+import { compareValues, getNumberParam, getStringParam, matchesSearch, paginate } from "../helpers";
 
 function getMachineSortValue(machine: Machine, field: MachineSortField): string | number {
   switch (field) {
@@ -26,12 +32,14 @@ function getMachineSortValue(machine: Machine, field: MachineSortField): string 
   }
 }
 
-export function handleMachinesList(params?: QueryParams): Machine[] {
+export function handleMachinesList(params?: QueryParams): PaginatedResponse<Machine> {
   const search = getStringParam(params, "search");
   const category = getStringParam(params, "category") ?? "all";
   const status = getStringParam(params, "status") ?? "all";
   const sortBy = (getStringParam(params, "sortBy") ?? "status") as MachineSortField;
   const sortOrder = (getStringParam(params, "sortOrder") ?? "asc") as SortOrder;
+  const page = getNumberParam(params, "page") ?? 1;
+  const pageSize = getNumberParam(params, "pageSize") ?? 9;
 
   const filtered = mockDb.machines.filter((machine) => {
     if (category !== "all" && machine.category !== category) {
@@ -54,7 +62,7 @@ export function handleMachinesList(params?: QueryParams): Machine[] {
     );
   });
 
-  return [...filtered].sort((a, b) => {
+  const sorted = [...filtered].sort((a, b) => {
     const primary = compareValues(
       getMachineSortValue(a, sortBy),
       getMachineSortValue(b, sortBy),
@@ -65,6 +73,8 @@ export function handleMachinesList(params?: QueryParams): Machine[] {
     }
     return compareValues(a.name, b.name, "asc");
   });
+
+  return paginate(sorted, page, pageSize);
 }
 
 export function handleMachineById(id: string): MachineDetails {

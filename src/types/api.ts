@@ -51,7 +51,7 @@ export type MachineSortField =
   | "utilizationPercent"
   | "nextMaintenanceDate";
 
-export interface MachineListParams {
+export interface MachineListParams extends PaginationParams {
   search?: string;
   category?: MachineCategory | "all";
   status?: MachineStatus | "all";

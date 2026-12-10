@@ -6,9 +6,21 @@ import {
   CpuIcon,
   FactoryIcon,
   LayoutDashboardIcon,
+  MenuIcon,
+  XIcon,
 } from "lucide-react";
-import type { ComponentType } from "react";
+import { useState, type ComponentType } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Menubar } from "@/components/ui/menubar";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 type AppRoutePath = "/" | "/inventory" | "/orders" | "/machines";
 
@@ -52,6 +64,7 @@ const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 export default function Header() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -64,7 +77,10 @@ export default function Header() {
   };
 
   return (
-    <header id="header" className="sticky top-0 border-b bg-background/95 backdrop-blur-sm">
+    <header
+      id="header"
+      className="sticky top-0 z-40 border-b border-border/60 bg-background/95 backdrop-blur-xl backdrop-saturate-150 supports-backdrop-filter:bg-background/65"
+    >
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link
@@ -100,6 +116,57 @@ export default function Header() {
               })}
             </Menubar>
           </nav>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+
+          <div className="md:hidden">
+            <DropdownMenu open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                  />
+                }
+              >
+                {mobileMenuOpen ? <XIcon aria-hidden={true} /> : <MenuIcon aria-hidden={true} />}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} className="w-64 md:hidden">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Navigation</DropdownMenuLabel>
+                  {NAV_ITEMS.map((item) => {
+                    const Icon = item.icon;
+                    const active = isRouteActive(item.to, item.exact);
+                    return (
+                      <DropdownMenuItem
+                        key={item.to}
+                        render={<Link to={item.to} aria-current={active ? "page" : undefined} />}
+                        className={cn(
+                          "cursor-pointer items-start gap-2.5 px-2.5 py-2",
+                          active && "bg-foreground/10 text-foreground",
+                        )}
+                      >
+                        <Icon
+                          className={cn(
+                            "mt-0.5",
+                            active ? "text-foreground" : "text-muted-foreground",
+                          )}
+                          aria-hidden={true}
+                        />
+                        <div className="flex flex-col gap-0.5">
+                          <span className="leading-none font-medium">{item.label}</span>
+                          <span className="text-xs text-muted-foreground">{item.description}</span>
+                        </div>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
     </header>

@@ -1,4 +1,4 @@
-import type { Machine, MachineDetails, MachineListParams } from "../types";
+import type { Machine, MachineDetails, MachineListParams, PaginatedResponse } from "../types";
 import { toQueryParams } from "./client";
 import type { RequestOptions } from "./client";
 import { getApiClient } from "./runtime";
@@ -6,8 +6,8 @@ import { getApiClient } from "./runtime";
 export function getMachines(
   params?: MachineListParams,
   options?: RequestOptions,
-): Promise<Machine[]> {
-  return getApiClient().get<Machine[]>("/machines", {
+): Promise<PaginatedResponse<Machine>> {
+  return getApiClient().get<PaginatedResponse<Machine>>("/machines", {
     ...options,
     params: toQueryParams(params),
   });

@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   getDashboardSummary,
   getInventoryDistribution,
@@ -13,6 +13,7 @@ export function dashboardSummaryQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.dashboard.summary(),
     queryFn: ({ signal }) => getDashboardSummary({ signal }),
+    retryOnMount: false,
   });
 }
 
@@ -73,4 +74,24 @@ export function useMaintenanceCosts() {
 
 export function useRecentActivities(limit = 10) {
   return useQuery(recentActivitiesQueryOptions(limit));
+}
+
+export function useSuspenseInventoryDistribution() {
+  return useSuspenseQuery(inventoryDistributionQueryOptions());
+}
+
+export function useSuspenseMachineStatusByCategory() {
+  return useSuspenseQuery(machineStatusByCategoryQueryOptions());
+}
+
+export function useSuspenseSafetyIncidents24h() {
+  return useSuspenseQuery(safetyIncidents24hQueryOptions());
+}
+
+export function useSuspenseMaintenanceCosts() {
+  return useSuspenseQuery(maintenanceCostsQueryOptions());
+}
+
+export function useSuspenseRecentActivities(limit = 10) {
+  return useSuspenseQuery(recentActivitiesQueryOptions(limit));
 }

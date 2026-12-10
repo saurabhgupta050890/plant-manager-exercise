@@ -11,6 +11,11 @@ export {
   useMaintenanceCosts,
   useRecentActivities,
   useSafetyIncidents24h,
+  useSuspenseInventoryDistribution,
+  useSuspenseMachineStatusByCategory,
+  useSuspenseMaintenanceCosts,
+  useSuspenseRecentActivities,
+  useSuspenseSafetyIncidents24h,
 } from "./dashboard";
 export {
   inventoryDetailQueryOptions,
